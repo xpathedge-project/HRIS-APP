@@ -89,20 +89,19 @@
                             </a>
                         </div>
                     </div>
-                    <div class="oh-modal" id="dataLoadAuthentication" role="dialog" aria-labelledby="dataLoadAuthenticationLabel" aria-hidden="true" style="backdrop-filter: blur(8px);">
-                        <div class="oh-modal__dialog">
+                    <div class="oh-modal" id="dataLoadAuthentication" role="dialog" aria-labelledby="dataLoadAuthenticationLabel" aria-hidden="true" style="backdrop-filter: blur(8px);">                        <div class="oh-modal__dialog">
                             {% include "demo_database/auth_load_data.html" %}
                         </div>
                     </div>
                 {% endif %}
             </div>
-            <div style="display: contents;">
+           <div style="display: contents;">
                 <img src={% if white_label_company.icon %}
                         "{{white_label_company.icon.url}}"
                         alt="{{white_label_company_name}}"
                         style=" opacity:.90; 200px; height: 140px;"
                     {% else %}
-                        "{% static 'images/ui/auth-logo.png' %}" alt="Horilla"
+                        "{% static 'images/ui/uth-logo.png' %}" alt="Horilla"
                     {% endif %}
                 />
                 {% if white_label_company %}

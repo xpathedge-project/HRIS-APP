@@ -1,0 +1,7 @@
+{
+    email olaitan.o@xpathedge.com
+}
+
+people.xpathedge.com {
+    reverse_proxy http://localhost:8080
+}
