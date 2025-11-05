@@ -69,71 +69,119 @@ logger = logging.getLogger(__name__)
 
 class ModelForm(forms.ModelForm):
     """
-    Overriding django default model form to apply some styles
+    Override of Django ModelForm to add initial styling and defaults.
     """
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        request = getattr(horilla_middlewares._thread_locals, "request", None)
+
         reload_queryset(self.fields)
+
+        request = getattr(horilla_middlewares._thread_locals, "request", None)
+
+        today = date.today()
+        now = datetime.now()
+
+        default_input_class = "oh-input w-100"
+        select_class = "oh-select oh-select-2"
+        checkbox_class = "oh-switch__checkbox"
+
         for field_name, field in self.fields.items():
             widget = field.widget
-            if isinstance(widget, (forms.DateInput)):
-                field.initial = date.today()
+            label = _(field.label) if field.label else ""
 
-            if isinstance(
-                widget,
-                (forms.NumberInput, forms.EmailInput, forms.TextInput, forms.FileInput),
-            ):
-                label = _(field.label)
-                field.widget.attrs.update(
-                    {"class": "oh-input w-100", "placeholder": label}
-                )
-            elif isinstance(widget, forms.URLInput):
-                field.widget.attrs.update(
-                    {"class": "oh-input w-100", "placeholder": field.label}
-                )
-            elif isinstance(widget, (forms.Select,)):
-                field.empty_label = _("---Choose {label}---").format(
-                    label=_(field.label)
-                )
-                self.fields[field_name].widget.attrs.update(
+            # Date field
+            if isinstance(widget, forms.DateInput):
+                field.initial = today
+                widget.input_type = "date"
+                widget.format = "%Y-%m-%d"
+                field.input_formats = ["%Y-%m-%d"]
+
+                existing_class = widget.attrs.get("class", default_input_class)
+                widget.attrs.update(
                     {
-                        "id": uuid.uuid4,
-                        "class": "oh-select oh-select-2 w-100",
-                        "style": "height:50px;",
+                        "class": f"{existing_class} form-control",
+                        "placeholder": label,
                     }
                 )
-            elif isinstance(widget, (forms.Textarea)):
-                label = _(field.label)
-                field.widget.attrs.update(
+
+            # Time field
+            elif isinstance(widget, forms.TimeInput):
+                field.initial = now.strftime("%H:%M")
+                widget.input_type = "time"
+                widget.format = "%H:%M"
+                field.input_formats = ["%H:%M"]
+
+                existing_class = widget.attrs.get("class", default_input_class)
+                widget.attrs.update(
                     {
-                        "class": "oh-input w-100",
+                        "class": f"{existing_class} form-control",
+                        "placeholder": label,
+                    }
+                )
+
+            # Number, Email, Text, File, URL fields
+            elif isinstance(
+                widget,
+                (
+                    forms.NumberInput,
+                    forms.EmailInput,
+                    forms.TextInput,
+                    forms.FileInput,
+                    forms.URLInput,
+                ),
+            ):
+                existing_class = widget.attrs.get("class", default_input_class)
+                widget.attrs.update(
+                    {
+                        "class": f"{existing_class} form-control",
+                        "placeholder": _(field.label.title()) if field.label else "",
+                    }
+                )
+
+            # Select fields
+            elif isinstance(widget, forms.Select):
+                if not isinstance(field, forms.ModelMultipleChoiceField):
+                    field.empty_label = _("---Choose {label}---").format(label=label)
+                existing_class = widget.attrs.get("class", select_class)
+                widget.attrs.update({"class": existing_class})
+
+            # Textarea
+            elif isinstance(widget, forms.Textarea):
+                existing_class = widget.attrs.get("class", default_input_class)
+                widget.attrs.update(
+                    {
+                        "class": f"{existing_class} form-control",
                         "placeholder": label,
                         "rows": 2,
                         "cols": 40,
                     }
                 )
+
+            # Checkbox types
             elif isinstance(
-                widget,
-                (
-                    forms.CheckboxInput,
-                    forms.CheckboxSelectMultiple,
-                ),
+                widget, (forms.CheckboxInput, forms.CheckboxSelectMultiple)
             ):
-                field.widget.attrs.update({"class": "oh-switch__checkbox "})
+                existing_class = widget.attrs.get("class", checkbox_class)
+                widget.attrs.update({"class": existing_class})
 
-            try:
-                self.fields["employee_id"].initial = request.user.employee_get
-            except:
-                pass
+        # Set employee_id and company_id once
+        if request:
+            employee = getattr(request.user, "employee_get", None)
+            if employee:
+                if "employee_id" in self.fields and self._meta.model.__name__ not in [
+                    "DisciplinaryAction"
+                ]:
+                    self.fields["employee_id"].initial = employee
 
-            try:
-                self.fields["company_id"].initial = (
-                    request.user.employee_get.get_company
-                )
-            except:
-                pass
+                if "company_id" in self.fields:
+                    company_field = self.fields["company_id"]
+                    company = getattr(employee, "get_company", None)
+                    if company:
+                        queryset = company_field.queryset
+                        company_field.initial = (
+                            company if company in queryset else queryset.first()
+                        )
 
 
 class RegistrationForm(forms.ModelForm):
@@ -250,8 +298,6 @@ class RecruitmentCreationForm(BaseModelForm):
         fields = "__all__"
         exclude = ["is_active", "linkedin_post_id"]
         widgets = {
-            "start_date": forms.DateInput(attrs={"type": "date"}),
-            "end_date": forms.DateInput(attrs={"type": "date"}),
             "description": forms.Textarea(attrs={"data-summernote": ""}),
         }
 
@@ -416,11 +462,6 @@ class CandidateCreationForm(BaseModelForm):
             "is_active",
         ]
 
-        widgets = {
-            "scheduled_date": forms.DateInput(attrs={"type": "date"}),
-            "dob": forms.DateInput(attrs={"type": "date"}),
-        }
-
     def save(self, commit: bool = ...):
         candidate = self.instance
         recruitment = candidate.recruitment_id
@@ -532,19 +573,23 @@ class ApplicationForm(RegistrationForm):
             self.fields["profile"].required = False
 
     def clean(self, *args, **kwargs):
-        name = self.cleaned_data["name"]
+        name = self.cleaned_data.get("name")
         request = getattr(_thread_locals, "request", None)
 
         errors = {}
-        profile = self.cleaned_data["profile"]
-        resume = self.cleaned_data["resume"]
-        recruitment: Recruitment = self.cleaned_data["recruitment_id"]
-        if not resume and not recruitment.optional_resume:
-            errors["resume"] = _("This field is required")
-        if not profile and not recruitment.optional_profile_image:
-            errors["profile"] = _("This field is required")
+        profile = self.cleaned_data.get("profile")
+        resume = self.cleaned_data.get("resume")
+        recruitment: Recruitment = self.cleaned_data.get("recruitment_id")
+
+        if recruitment:
+            if not resume and not recruitment.optional_resume:
+                errors["resume"] = _("This field is required")
+            if not profile and not recruitment.optional_profile_image:
+                errors["profile"] = _("This field is required")
+
         if errors:
             raise ValidationError(errors)
+
         if (
             not profile
             and request
@@ -552,6 +597,7 @@ class ApplicationForm(RegistrationForm):
         ):
             profile_pic_url = f"https://ui-avatars.com/api/?name={name}"
             self.cleaned_data["profile"] = profile_pic_url
+
         super().clean()
         return self.cleaned_data
 
@@ -1179,9 +1225,6 @@ class ScheduleInterviewForm(BaseModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["interview_date"].widget = forms.DateInput(
-            attrs={"type": "date", "class": "oh-input w-100"}
-        )
         self.fields["interview_time"].widget = forms.TimeInput(
             attrs={"type": "time", "class": "oh-input w-100"}
         )
