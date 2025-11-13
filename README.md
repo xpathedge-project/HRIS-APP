@@ -184,8 +184,8 @@ git pull horilla master
    ```
 2. Create and activate the virtual environment:
    ```bash
-   python3 -m venv horillavenv
-   source horillavenv/bin/activate
+   python3 -m venv venv
+   source venv/bin/activate
    ```
 3. Install dependencies:
    ```bash
@@ -206,8 +206,8 @@ git pull horilla master
 #### **macOS**
 1. Create and activate the virtual environment:
    ```bash
-   python3 -m venv horillavenv
-   source horillavenv/bin/activate
+   python3 -m venv venv
+   source venv/bin/activate
    ```
 2. Install dependencies:
    ```bash

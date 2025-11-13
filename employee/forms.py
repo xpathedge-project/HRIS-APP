@@ -514,6 +514,7 @@ excel_columns = [
     ("dob", trans("Date of Birth")),
     ("country", trans("Country")),
     ("state", trans("State")),
+    ("local_govt_area", trans("Local Govt. Area")),
     ("city", trans("City")),
     ("address", trans("Address")),
     ("zip", trans("Zip Code")),
